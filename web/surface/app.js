@@ -353,6 +353,7 @@ export function start(sound, { createDiveTransition, shallowModels } = {}) {
   let openingTime = null;
   const timeSlider = document.querySelector('#time-of-day');
   const soundButton = document.querySelector('#sea-sound');
+  const diveHint = document.querySelector('#dive-hint');
   const dive = createDiveTransition?.(viewport, motion, {
     softwareRenderer,
     filmMode,
@@ -524,8 +525,10 @@ export function start(sound, { createDiveTransition, shallowModels } = {}) {
     canvas.style.cursor = 'pointer';
     event.stopImmediatePropagation();
   });
-  canvas.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || !canRender || !titleFlight.carrying || grab.heldItem) return;
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || !surfaceOpen || !canRender
+      || !dive || dive.active || viewport.dataset.scene === 'shallow' || !titleFlight.carrying || grab.heldItem
+      || event.target?.closest?.('button,input,select,textarea,a,[contenteditable]')) return;
     titleFlight.release(time);
     event.preventDefault();
   });
@@ -1165,14 +1168,10 @@ export function start(sound, { createDiveTransition, shallowModels } = {}) {
       let seaReady = drawn && texturesSettled && !textureLoadFailed && presented.every(Boolean);
       if (seaReady && canRender) performance.mark('bikini-sea-ready');
       let transitionReady = true;
-      if (dive) {
-        // On slower connections only fetch the model data initially. Build
-        // its WebGL scene once the first dive covers the surface.
-        const modelsReady = !shallowModels || (filmMode ? await shallowModels : await Promise.race([
-          shallowModels, new Promise(resolve => setTimeout(resolve, 1800, false)),
-        ]));
-        const shallowsReady = modelsReady && await dive.warmOpening(filmMode ? 60000 : 12000);
-        const [videoReady, audioReady] = filmMode ? await mediaReady : [true, true];
+      if (dive && filmMode) {
+        const modelsReady = !shallowModels || await shallowModels;
+        const shallowsReady = modelsReady && await dive.warmOpening(60000);
+        const [videoReady, audioReady] = await mediaReady;
         transitionReady = shallowsReady && videoReady && (audioReady || !sound.available);
       }
       if (canRender && (openingWidth !== layoutWidth || openingHeight !== layoutHeight)) {
@@ -1199,6 +1198,14 @@ export function start(sound, { createDiveTransition, shallowModels } = {}) {
       await studioIntro.finish();
     } else document.getElementById('studio-intro')?.remove();
     beginOpening();
+    if (dive && !filmMode) {
+      // Give the sea a painted frame before building the hidden dive scene.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        void Promise.resolve(shallowModels ?? true).then(ready => {
+          if (ready && !dive.active && viewport.dataset.scene !== 'shallow') return dive.warmOpening(12000);
+        });
+      }));
+    }
   }
 
   function resumeSurface(onPresented) {
@@ -1259,6 +1266,8 @@ export function start(sound, { createDiveTransition, shallowModels } = {}) {
     }
     if (titleFlight.carrying && canvas.tabIndex !== 0) canvas.tabIndex = 0;
     if (!titleFlight.carrying && canvas.tabIndex === 0) canvas.tabIndex = -1;
+    const hideDiveHint = !dive || filmMode || !surfaceOpen || !titleFlight.carrying;
+    if (diveHint && diveHint.hidden !== hideDiveHint) diveHint.hidden = hideDiveHint;
     waterClock.value = time;
     underwater.update(time);
     spray.update(time);

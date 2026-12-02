@@ -9,10 +9,10 @@ export const gates = [1,2,3,4,5,6,7,8,9,10].map(i => {
   return {x,z,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,width:2.8};
 });
 export const landmarks = [
-  {name:'菠萝屋',x:32.8,z:-26.25,color:'#ffe876'},
-  {name:'蟹堡王',x:-47.5,z:-29.7,color:'#ff9e79'},
-  {name:'泡芙驾校',x:46.3,z:-23.2,color:'#93d7ff'},
-  {name:'漂移场',x:24,z:-6.5,color:'#eafe69'},
+  {id:'pineapple',name:'菠萝屋',x:32.8,z:-26.25,color:'#ffe876'},
+  {id:'restaurant',name:'蟹堡王',x:-47.5,z:-29.7,color:'#ff9e79'},
+  {id:'school',name:'泡芙驾校',x:46.3,z:-23.2,color:'#93d7ff'},
+  {id:'drift',name:'漂移场',x:24,z:-6.5,color:'#eafe69'},
 ];
 export const startBoat = () => ({x:32,z:-18.8,yaw:-Math.PI/2,vx:0,vz:0,steer:0,slip:0,speed:0,spin:0,bank:0,nitro:100,boosting:false});
 const extraRoads = [

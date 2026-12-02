@@ -36,6 +36,7 @@
     <section id="objective" class="glass objective" aria-label="当前目标">
       <div class="eyebrow"><i></i><span id="mode">自由探索</span></div>
       <h2 id="objective-title">从菠萝屋出发</h2><p id="objective-text">走近船车按 E 上车，或者沿街探索。</p>
+      <p id="waypoint" hidden><strong id="waypoint-name"></strong><span id="waypoint-reading"></span></p>
       <div id="run-stats" hidden><div><strong id="score">0</strong><small> 漂移积分</small></div><div id="timer">65.0</div></div>
     </section>
     <div id="pop" class="pop" hidden></div>
@@ -43,23 +44,35 @@
     <footer class="bottom">
       <section class="glass map"><div class="map-head"><strong>街区地图</strong><span>▲ N</span></div><canvas id="map" width="520" height="455" aria-label="街区道路与地标"></canvas><div id="map-location"></div></section>
       <div class="glass keys" id="rail-keys" hidden><span><kbd>E</kbd> 下车</span><span>拖动 · 看沿途风景</span><span><kbd>Q</kbd> 视角回正</span></div>
-      <div class="glass keys" id="game-keys"><span><kbd>W A S D</kbd> 移动 / 驾驶</span><span><kbd>E</kbd> 上下车 / 互动</span><span><kbd>SPACE</kbd> 手刹</span><span><kbd>SHIFT</kbd> 氮气</span><span><kbd>Q</kbd> 回正</span><span><kbd>R</kbd> 复位</span><span>拖动 · 转视角</span></div>
+      <div class="glass keys" id="walk-keys"><span><kbd>W A S D</kbd> 移动</span><span><kbd>E</kbd> 互动</span><span>拖动 · 转视角</span></div>
+      <div class="glass keys" id="game-keys" hidden><span><kbd>W A S D</kbd> 驾驶</span><span><kbd>空格</kbd> 手刹</span><span><kbd>SHIFT</kbd> 氮气</span><span><kbd>E</kbd> 下车</span></div>
       <div class="glass keys" id="swim-keys" hidden><span><kbd>W A S D</kbd> 划水</span><span><kbd>SPACE</kbd> 上浮</span><span><kbd>C</kbd> 下潜</span><span><kbd>SHIFT</kbd> 加速</span><span><kbd>V</kbd> 结束游泳</span></div>
-      <div class="glass gauge"><div id="identity">海绵宝宝</div><div id="movement">步行中</div><div><strong id="gauge-value">00</strong><small id="gauge-unit"> km/h</small></div><div class="track"><i id="speedbar"></i></div><div id="nitro-meter" hidden><label>N₂O</label><span><i id="nitro-bar"></i></span></div></div>
+      <div class="glass keys" id="sub-keys" hidden><span><kbd>W S</kbd> 前后</span><span><kbd>A D</kbd> 转向</span><span><kbd>空格 / C</kbd> 上浮 / 下潜</span><span><kbd>B</kbd> 离艇</span></div>
+      <div class="glass gauge" id="vehicle-gauge" hidden><div id="movement"></div><div><strong id="gauge-value">00</strong><small id="gauge-unit"> km/h</small></div><div class="track"><i id="speedbar"></i></div><div id="nitro-meter" hidden><label>N₂O</label><span><i id="nitro-bar"></i></span></div></div>
     </footer>
-    <div class="touch" aria-label="触控按键"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div><div><button data-key="Space" id="touch-space">手刹</button><button data-key="KeyN" id="touch-nitro">N₂O</button><button data-key="KeyC" id="touch-dive" hidden>下潜</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button><button data-key="KeyE">E</button></div></div>
+    <div class="touch" aria-label="触控按键"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div><div><button data-key="Space" id="touch-space">手刹</button><button data-key="KeyN" id="touch-nitro">N₂O</button><button data-key="KeyC" id="touch-dive" hidden>下潜</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button><button data-key="KeyE" id="touch-interact">E</button></div></div>
   </main>
   <dialog id="mode-menu" aria-labelledby="mode-menu-title">
-    <header class="menu-head"><div><small>BIKINI BOTTOM</small><h2 id="mode-menu-title">玩法菜单</h2></div><button id="mode-close" type="button" aria-label="关闭玩法菜单" autofocus>×</button></header>
+    <header class="menu-head"><div><small id="identity">海绵宝宝</small><h2 id="mode-menu-title">玩法菜单</h2></div><button id="mode-close" type="button" aria-label="关闭玩法菜单" autofocus>×</button></header>
     <div class="menu-body">
-      <div class="menu-profile"><label class="role-control">角色 <select id="role-picker" aria-label="选择角色"></select></label><button id="shop-open">商店 / 钱包 <strong id="balance">¥0</strong></button></div>
-      <section><h3>探索与交通</h3><div class="menu-grid">
+      <div class="menu-categories" role="group" aria-label="玩法分类">
+        <button type="button" data-category="explore" aria-pressed="true" aria-controls="menu-explore">探索</button>
+        <button type="button" data-category="work" aria-pressed="false" aria-controls="menu-work">工作</button>
+        <button type="button" data-category="events" aria-pressed="false" aria-controls="menu-events">活动</button>
+        <button type="button" data-category="profile" aria-pressed="false" aria-controls="menu-profile">角色与场景</button>
+      </div>
+      <section id="menu-explore" data-menu-panel="explore"><h3>探索与交通</h3><div class="menu-grid">
         <button id="rail-toggle" class="rail-option"><span id="rail-action">乘坐海底小火车</span><small id="rail-description">环线巡游 · 自动停靠 10 站</small></button>
         <button id="free-mode">自由模式</button><button id="sub-toggle">驾驶潜艇</button><button id="swim-toggle">自由游泳</button><button id="surface-toggle" hidden>浮向海面</button>
-      </div></section>
-      <section><h3>工作与挑战</h3><div class="menu-grid"><button id="work-open">去蟹堡王上班</button><button id="mission">送餐任务</button><button id="event">漂移挑战</button><button id="demo">看漂移示范</button></div></section>
-      <section><h3>休闲活动</h3><div class="menu-grid"><button id="camp-open">烧烤露营</button><button id="festival-open">音乐节</button></div></section>
-      <section><h3>场景</h3><div class="menu-grid"><a id="return-to-sea" href="../" target="_top">返回海面</a><a href="../underwater/" target="_top">原版浅海漫游</a></div></section>
+      </div><form id="waypoint-form">
+        <label for="waypoint-picker">地标导航</label>
+        <div class="waypoint-controls"><select id="waypoint-picker" required><option value="">选择目的地</option></select><button type="submit">设为目的地</button><button type="button" id="waypoint-clear" hidden>取消导航</button></div>
+        <p id="waypoint-help">地图高亮目的地；方向是直线指引，不会自动驾驶。</p>
+      </form></section>
+      <section id="menu-work" data-menu-panel="work" hidden><h3>街区工作</h3><div class="menu-grid"><button id="work-open">去蟹堡王上班</button><button id="mission">送餐任务</button></div></section>
+      <section id="menu-events" data-menu-panel="events" hidden><h3>挑战与休闲</h3><div class="menu-grid"><button id="event">漂移挑战</button><button id="demo">看漂移示范</button><button id="camp-open">烧烤露营</button><button id="festival-open">音乐节</button></div></section>
+      <section id="menu-profile" data-menu-panel="profile" hidden><h3>角色与钱包</h3><div class="menu-profile"><label class="role-control">角色 <select id="role-picker" aria-label="选择角色"></select></label><button id="shop-open">商店 / 钱包 <strong id="balance">¥0</strong></button></div>
+        <h3>切换场景</h3><div class="menu-grid"><a id="return-to-sea" href="../" target="_top">返回海面</a><a href="../underwater/" target="_top">原版浅海漫游</a></div></section>
     </div>
   </dialog>
   <section id="venue" aria-label="经营场景" hidden>

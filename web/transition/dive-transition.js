@@ -100,6 +100,7 @@ export function createDiveTransition(viewport, motion, {
         if (!failed) {
           ready = true;
           finishWarmup(true);
+          if (scene === 'shallow' && !crossing) notifyFrame('bikini-dive-controls');
         }
         break;
       case 'bikini-dive-error':

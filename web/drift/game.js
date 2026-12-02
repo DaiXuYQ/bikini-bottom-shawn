@@ -1,15 +1,25 @@
 import {decodeModels,prefetchModels} from '../underwater/models.js';
-import {blend,clamp,wrap,heading,circuit,gates,landmarks,startBoat,stepBoat,createRun,updateRun,demoInput,prepareRoads,reserve,grade} from './driving.js';
+import {blend,clamp,wrap,heading,circuit,gates,startBoat,stepBoat,createRun,updateRun,demoInput,prepareRoads,reserve,grade} from './driving.js';
 import {createRenderer} from './renderer.js';
 import {swell,surfaceShader} from './surface-view.js';
 import {makeSwimmer,stepSwim} from './swimming.js';
 import {createWallet} from './economy.js';
 import {roles,venues,venueById,makeSub,stepSub,residents} from './district.js';
+import {destinations,waypointReading} from './navigation.js';
 import {buildRail,boardRail,stepRail,railPose,carSpacing} from './rail.js';
 
 const $=id=>document.getElementById(id);
 const hud=$('hud'),canvas=$('view'),map=$('map'),mapCtx=map.getContext('2d');
 const menu=$('mode-menu'), menuOpen=$('mode-open');
+const menuCategories=[...menu.querySelectorAll('[data-category]')];
+const menuPanels=[...menu.querySelectorAll('[data-menu-panel]')];
+const waypointPicker=$('waypoint-picker'),waypointClear=$('waypoint-clear'),waypointHUD=$('waypoint');
+let waypoint=null;
+for(const point of destinations)waypointPicker.add(new Option(point.name,point.id));
+function selectMenuCategory(category){
+  for(const button of menuCategories)button.setAttribute('aria-pressed',String(button.dataset.category===category));
+  for(const panel of menuPanels)panel.hidden=panel.dataset.menuPanel!==category;
+}
 const diveQuery=new URLSearchParams(location.search);
 const embeddedDive=window.parent!==window&&diveQuery.get('from')==='surface';
 const diveBoot=diveQuery.get('boot');
@@ -322,7 +332,7 @@ async function openVenue(kind,commute=false){
     facility=opened;
     $('venue').removeAttribute('aria-busy');
   }catch(error){if(ticket===venueEpoch){console.error(error);$('venue-status').textContent='此场景加载失败，可退出后重试。';}}
-  finally{if(ticket===venueEpoch)venuePending=false;}
+  finally{if(ticket===venueEpoch){venuePending=false;$('venue').removeAttribute('aria-busy');}}
 }
 function closeVenue(){
   ++venueEpoch;venuePending=false;facility?.close();facility=null;hud.inert=false;$('venue').hidden=true;$('venue').removeAttribute('aria-busy');
@@ -400,14 +410,14 @@ function makeMap(){
   }
   g.strokeStyle='#eafa67ae';g.lineWidth=3;g.setLineDash([4,5]);g.beginPath();
   circuit.forEach(([x,z],i)=>i?g.lineTo(px(x),pz(z)):g.moveTo(px(x),pz(z)));g.stroke();g.setLineDash([]);
-  for(const m of [...landmarks.filter(l=>l.name!=='蟹堡王'),...venues]){
+  for(const m of destinations){
     const x=px(m.x),z=pz(m.z);g.fillStyle=m.color;g.beginPath();g.arc(x,z,4.2,0,7);g.fill();
     g.font='bold 18px system-ui';g.strokeStyle='#102730';g.lineWidth=4;
     const tx=m.name==='菠萝屋'?x-54:m.name==='泡芙驾校'?x-14:x+8, tz=m.name==='菠萝屋'?z-16:m.name==='泡芙驾校'?z+21:z+5;
     g.strokeText(m.name,tx,tz);g.fillText(m.name,tx,tz);
   }
 }
-function updateMap(){
+function updateMap(target){
   const g=mapCtx;g.drawImage(mapBg,0,0);
   if(ride){
     g.strokeStyle='#7ff8e8';g.lineWidth=3;g.beginPath();
@@ -418,6 +428,7 @@ function updateMap(){
   if(!driving)mark(boat,6,'#ffac82');
   const gate=gates[game.run?.index];if(gate&&!game.run.done)mark(gate,11,'#eafa67');
   if(!gate&&mission>0&&mission<3)mark(mission===1?shop:delivery,10,'#ffb48d');
+  if(target){mark(target,14,'#102730');mark(target,11,'#edff82');}
   const p=subMode?game.sub:driving?boat:player;
   const outside=px(p.x)<0||px(p.x)>map.width||pz(p.z)<0||pz(p.z)>map.height;
   $('map-location').textContent=(ride?'观光环线 · ':outside?'近海 · ':'')+Math.round(p.x)+' / '+Math.round(p.z);
@@ -425,14 +436,28 @@ function updateMap(){
   g.rotate(subMode?game.sub.yaw:driving?boat.yaw:Math.PI-player.yaw);g.fillStyle='#eaffff';g.strokeStyle='#082730';g.lineWidth=3;
   g.beginPath();g.moveTo(0,-12);g.lineTo(8,8);g.lineTo(0,4);g.lineTo(-8,8);g.closePath();g.stroke();g.fill();g.restore();
 }
-function drawLabels(){
+function drawLabels(target){
   const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1), cos=Math.cos(camera.yaw),sin=Math.sin(camera.yaw),p=Math.sin(camera.pitch),q=Math.cos(camera.pitch);
   for(const v of venues){
     const el=labels.get(v.id),x=v.x-camera.x,z=v.z-camera.z,y=floor(v.x,v.z)+2.0-camera.y,along=x*sin-z*cos;
     const depth=along*q+y*p,h=(x*cos+z*sin)*(aspect<1?1.25:1.55)/aspect/depth,i=(y*q-along*p)*1.48/depth;
-    el.hidden=!!facility||depth<1||depth>35||Math.abs(h)>.88||Math.abs(i)>.68;
+    el.hidden=!!facility||(target&&target.id!==v.id)||depth<1||depth>35||Math.abs(h)>.88||Math.abs(i)>.68;
     if(!el.hidden){el.style.left=(50+50*h)+'%';el.style.top=(50-50*i)+'%';el.style.opacity=String(Math.max(.36,1-depth/48));}
   }
+}
+function updateWaypoint(now){
+  const target=waypoint&&!ride&&!activeRun()&&!(mission===1||mission===2)?waypoint:null;
+  if(!target){waypointHUD.hidden=true;return null;}
+  const position=subMode?game.sub:swimmer??(driving?boat:player);
+  const reading=waypointReading(position,target,camera.yaw,(subMode||swimmer)?floor(target.x,target.z)+1:undefined);
+  if(reading.arrived){
+    waypoint=null;waypointHUD.hidden=true;announce('已到达 · '+target.name,now);return null;
+  }
+  const text=reading.direction+' · '+reading.distance+' m';
+  if($('waypoint-name').textContent!==target.name)$('waypoint-name').textContent=target.name;
+  if($('waypoint-reading').textContent!==text)$('waypoint-reading').textContent=text;
+  waypointHUD.hidden=false;
+  return target;
 }
 function showHUD(now){
   const run=game.run;
@@ -444,9 +469,12 @@ function showHUD(now){
   $('nitro-meter').hidden=!driving;$('nitro-bar').style.width=boat.nitro+'%';
   $('swim-toggle').textContent=swimmer?'结束游泳':'自由游泳';
   $('surface-toggle').hidden=!swimmer;$('surface-toggle').textContent=autoRise?'停止上浮':'浮向海面';
-  $('game-keys').hidden=!!swimmer||subMode||!!ride;$('swim-keys').hidden=!swimmer&&!subMode;
+  $('vehicle-gauge').hidden=!driving&&!swimmer&&!subMode&&!ride;
+  $('walk-keys').hidden=driving||!!swimmer||subMode||!!ride;
+  $('game-keys').hidden=!driving;$('swim-keys').hidden=!swimmer;$('sub-keys').hidden=!subMode;
   $('rail-keys').hidden=!ride;hud.classList.toggle('on-rail',!!ride);
-  $('touch-space').textContent=swimmer||subMode?'上浮':'手刹';$('touch-nitro').hidden=!!swimmer;$('touch-dive').hidden=!swimmer&&!subMode;
+  $('touch-space').hidden=!driving&&!swimmer&&!subMode;
+  $('touch-space').textContent=swimmer||subMode?'上浮':'手刹';$('touch-nitro').hidden=!driving;$('touch-dive').hidden=!swimmer&&!subMode;
   $('movement').textContent=ride?(ride.wait?'站台停靠':'自动巡航'):subMode?'潜艇航行':swimmer?(game.air?'海面漂浮':'自由游泳'):driving?(boat.boosting?'氮气加速':sliding?'漂移中':'船车驾驶中'):'步行中';
   $('run-stats').hidden=!run||run.done;
   if(ride){
@@ -475,14 +503,15 @@ function showHUD(now){
   const nearVenue=venues.find(v=>together(player,v)<2.9);
   const prompt=ride||subMode?null:swimmer?(swimmer.y-floor(swimmer.x,swimmer.z)<1.35?'走上沙床':null):driving?(boat.speed<1.3&&!run?'下车':null):task||(nearVenue?'进入 '+nearVenue.name:together(player,boat)<2.65?'上船车':null);
   $('prompt').hidden=!prompt;$('prompt').textContent=prompt?'【 E 】 '+prompt:'';
+  const target=updateWaypoint(now);
   const pop=challengeWait>0?String(Math.ceil(challengeWait)):now<notice?message:run&&!run.done&&run.chain>.2?'漂移 ×'+(1+Math.min(2,run.chain*.52)).toFixed(1):'';
   $('pop').hidden=!pop;$('pop').textContent=pop;
-  updateMap();drawLabels();
+  updateMap(target);drawLabels(target);
 }
 function frame(now){
   if(lost||!diveControls)return;
   const dt=clamp((now-last)/1000,0,.065);last=now;
-  if(menu.open||facility||venuePending){if(audio)audio.volume.gain.setTargetAtTime(0,audio.ctx.currentTime,.12);requestAnimationFrame(frame);return;}
+  if(menu.open||!$('venue').hidden){if(audio)audio.volume.gain.setTargetAtTime(0,audio.ctx.currentTime,.12);requestAnimationFrame(frame);return;}
   if($('results').hidden){
     if(ride)moveRail(dt);
     else for(let rem=dt;rem>1e-6;){const sub=Math.min(rem,1/120);if(subMode)driveSub(sub);else if(swimmer)swim(sub);else if(driving)drive(sub);else walk(sub);rem-=sub;}
@@ -503,7 +532,7 @@ function frame(now){
 const codes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ShiftLeft','ShiftRight','Space','KeyE','KeyR','KeyQ','KeyN','KeyV','KeyC','KeyG','KeyB','Escape']);
 window.addEventListener('keydown',e=>{
   if(!ready||!diveControls||menu.open||!codes.has(e.code)||e.target===rolePicker)return;
-  if(facility||venuePending){if(e.code==='Escape')closeVenue();return;}
+  if(!$('venue').hidden){if(e.code==='Escape'){e.preventDefault();closeVenue();}return;}
   if(!$('results').hidden){if(e.code==='Escape')freeMode();return;}
   if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return;
   e.preventDefault();keys.add(e.code);
@@ -531,6 +560,7 @@ menuOpen.addEventListener('click',()=>{
   $('rail-action').textContent=ride?'下车 · 返回自由探索':'乘坐海底小火车';
   $('rail-description').textContent=ride?'可在沿途安全位置下车':'环线巡游 · 自动停靠 10 站';
   rolePicker.disabled=!!activeRun();
+  waypointPicker.value=waypoint?.id??'';waypointClear.hidden=!waypoint;
   menu.showModal();menuOpen.setAttribute('aria-expanded','true');
 });
 function closeMenu(focus){
@@ -542,8 +572,19 @@ menu.addEventListener('keydown',e=>{
 });
 menu.addEventListener('click',e=>{
   if(e.target===menu||e.target.closest('#mode-close')){closeMenu(menuOpen);return;}
+  const category=e.target.closest('[data-category]');
+  if(category){selectMenuCategory(category.dataset.category);return;}
+  if(e.target.closest('#waypoint-form'))return;
   if(e.target.closest('.menu-body button'))closeMenu(canvas);
 },true);
+$('waypoint-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const target=destinations.find(point=>point.id===waypointPicker.value);
+  if(!target)return;
+  waypoint=target;closeMenu(canvas);
+  if(ride||activeRun()||mission===1||mission===2)announce('已设定地标 · 当前活动结束后显示导航');
+});
+waypointClear.addEventListener('click',()=>{waypoint=null;closeMenu(canvas);announce('已取消导航');});
 $('rail-toggle').addEventListener('click',toggleRail);
 $('event').addEventListener('click',()=>startChallenge());$('again').addEventListener('click',()=>startChallenge());
 $('demo').addEventListener('click',()=>startChallenge(true));

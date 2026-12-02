@@ -26,3 +26,16 @@
 @media(max-width:400px){#mode-open{padding:7px 8px;font-size:11px}.menu-body{padding:10px 12px 14px}.menu-head{padding:13px 12px}.rail-option small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){#mode-menu[open]{animation:none}}
 @media(pointer:coarse){#hud.on-rail .touch>div:first-child,#hud.on-rail .touch button:not(#touch-interact){display:none}#hud.on-rail .touch{justify-content:flex-end}}
+.menu-categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#091d25;border:1px solid var(--line);border-radius:11px}
+.menu-categories button[data-category]{min-height:38px;justify-content:center;background:transparent;border-color:transparent;padding:5px 3px;text-align:center;color:#b5d2d6;font-size:clamp(10px,3.4vw,13px)}
+.menu-categories button[aria-pressed="true"]{background:#254d49;border-color:#96e3b160;color:#ecffbc}
+.menu-categories button:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+.menu-body [data-menu-panel]{min-height:155px}
+#waypoint:not([hidden]){display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;margin-top:9px;padding-top:7px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#waypoint-name{color:var(--lime)}
+#waypoint-form{border-top:1px solid var(--line);margin-top:13px;padding-top:10px}
+#waypoint-form label{display:block;color:var(--ice);font-size:12px;font-weight:700;margin-bottom:7px}
+.waypoint-controls{display:flex;flex-wrap:wrap;gap:6px}
+#waypoint-picker{flex:1 1 112px;min-width:0;min-height:34px;background:#122f38;color:#f3fffa;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;padding:5px 8px}
+#waypoint-help{color:#adc8cb;font-size:11px;margin:7px 0 0}
+#waypoint-form :focus-visible{outline:2px solid var(--lime);outline-offset:2px}
