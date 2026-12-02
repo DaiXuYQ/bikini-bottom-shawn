@@ -587,6 +587,8 @@
       layout(location=0) in vec3 a_position;
       uniform vec3 u_min, u_extent, u_origin;
       uniform vec4 u_pose;
+      uniform float u_bodyPitch;
+      vec3 pitchBody(vec3 p){float s=sin(u_bodyPitch),c=cos(u_bodyPitch);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
       vec3 bank(vec3 p) {
         float roll=u_pose.w;
         return vec3(p.x-roll*p.y,p.y+roll*p.x,p.z)*vec3(inversesqrt(1.0+roll*roll),inversesqrt(1.0+roll*roll),1.0);
@@ -595,7 +597,7 @@
         return vec3(u_pose.y*p.x+u_pose.x*p.z,p.y,u_pose.y*p.z-u_pose.x*p.x);
       }
       vec3 modelPosition(vec3 local) {
-        return u_origin+turn(bank(local))*u_pose.z;
+        return u_origin+turn(bank(pitchBody(local)))*u_pose.z;
       }
     `;
     const pass = createProgram(gl, `#version 300 es
@@ -665,7 +667,7 @@
         gl_Position=vec4(dot(fromEye,u_right)*u_lens.x,dot(fromEye,u_up)*u_lens.y,
                          z*${depthScale}-${depthOffset},z);
         v_position=p;
-        v_normal=turn(bank(normal));
+        v_normal=turn(bank(pitchBody(normal)));
         v_color=a_color;
         v_uv=a_uv;
         v_material=a_material;
@@ -683,6 +685,7 @@
       uniform vec4 u_pose;
       uniform int u_textureMode;
       uniform sampler2D u_modelColor, u_surfaceFinish;
+      uniform float u_waterline;
       out vec4 outColor;
       ${lightProjection}
       ${water}
@@ -933,6 +936,7 @@
 
       void main() {
         if (v_color.a<.025) discard;
+        if(v_position.y < u_waterline) discard;
         vec3 fromEye=v_position-u_eye;
         float distanceToObject=length(fromEye);
         vec3 direction=fromEye/max(.001,distanceToObject);
@@ -1283,7 +1287,7 @@
       const smallResidentLOD = model.smallResidentLOD && (placement.instanceId ?? placement.id) !== placement.id;
       return {model, x, y, z, sin, cos, scale, roll, centerX, centerY, centerZ, radius, house,
         stride, leftArm, rightArm, smallResidentLOD, pace, walkTime:placement.walkTime ?? 0, standing,
-        elevated:placement.baseY !== undefined};
+        elevated:placement.baseY !== undefined,bodyPitch:placement.bodyPitch ?? 0,waterline:placement.waterline ?? -1e5};
     }
 
     const attention = new Map();
@@ -1382,6 +1386,8 @@
       gl.uniform3fv(uniforms.u_extent, model.extent);
       gl.uniform3f(uniforms.u_origin, x, y, z);
       gl.uniform4f(uniforms.u_pose, sin, cos, scale, roll);
+      if(uniforms.u_bodyPitch)gl.uniform1f(uniforms.u_bodyPitch,instance.bodyPitch||0);
+      if(uniforms.u_waterline)gl.uniform1f(uniforms.u_waterline,instance.waterline??-1e5);
       if (uniforms.u_character) {
         gl.uniform1i(uniforms.u_character, Number(!instance.house));
         gl.uniform1i(uniforms.u_heroFinish,model.heroFinish);
@@ -1411,7 +1417,7 @@
     }
 
     const visible = [], transparent = [];
-    function drawOpaque(camera, lensX, lensY, time, floor, useCamera, viewportHeight, canSee = () => true) {
+    function drawOpaque(camera, lensX, lensY, time, floor, useCamera, viewportHeight, canSee = () => true, player, playerOnly=false, residents) {
       const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw);
       const sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
       const {x, y, z} = camera;
@@ -1434,8 +1440,16 @@
         visible.push(item);
         if (instance.model.geometry.transparency) transparent.push(item);
       }
-      for (const house of houses) collect(house);
-      for (const placement of layout.characters?.(time, floor) ?? []) {
+      if(!playerOnly) for (const house of houses) collect(house);
+      if (player && !player.hidden) {
+        const model = describe(player.id);
+        if (model) collect(place(player,model,floor));
+      }
+      const placements=playerOnly?[]:layout.characters?.(time, floor) ?? [];
+      if(residents&&!playerOnly)for(const actor of residents){const model=describe(actor.id);if(model)collect(place(actor,model,floor));}
+      for (const placement of placements) {
+        if(residents&&/^c0[1-5]$/.test(placement.id))continue;
+        if (player && placement.id === player.id) continue;
         const distance = Math.hypot(placement.x-x,placement.z-z);
         if (distance>122) {
           attention.delete(placement.instanceId);

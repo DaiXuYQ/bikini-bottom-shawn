@@ -33,6 +33,7 @@
   const shaftGridOrigin = apertureCenter.map((value,axis)=>
     Math.floor(value/shaftSpacing[axis])-(axis===0?patchGridRadiusX:patchGridRadiusZ));
   const importedAssets = window.bikiniMeshes;
+  const driving = window.bikiniDriving;
   const openingShell = window.diveOpeningShell;
   const proposedLayout = window.bikiniLayout;
   const layout = window.createDiveImports && proposedLayout?.houses?.some(house => importedAssets?.[house.id])
@@ -86,7 +87,8 @@
       4.3*Math.exp(-(((x+80)/18)**2+((z-12)/36)**2)) +
       3.5*Math.exp(-(((x-76)/21)**2+((z-2)/29)**2));
     const natural = (swell + dunes) * relief + shelf + lookout - trench - offshore + bank - approach + outerBank;
-    return layout?.grade?.(x,z,natural) ?? natural;
+    const ground = layout?.grade?.(x,z,natural) ?? natural;
+    return driving?.grade(x,z,ground) ?? ground;
   };
 
   // Use the same two triangles for placement, swimming clearance and rendering.
@@ -107,6 +109,7 @@
     return low;
   }
   function seabedFloor(x,z) {
+    if(driving){x=Math.max(-350,Math.min(350,x));z=Math.max(-350,Math.min(350,z));}
     const i=cellAt(x), j=cellAt(z);
     const u=(x-gridAxis[i])/(gridAxis[i+1]-gridAxis[i]);
     const v=(z-gridAxis[j])/(gridAxis[j+1]-gridAxis[j]);
@@ -405,6 +408,8 @@
     ${water}
     ${volumeSampling}
 
+    ${driving?.surfaceShader ?? ""}
+
     vec4 waveSurface(vec2 q) {
       const vec2 mainSwell = vec2(.24,.43);
       const vec2 crossSwell = vec2(-.53,.34);
@@ -473,6 +478,7 @@
 
     void main() {
       vec3 direction = normalize(u_forward + u_right*v_screen.x/u_lens.x + u_up*v_screen.y/u_lens.y);
+      ${driving?.surfaceShader ? `if (u_eye.y > u_surfaceY + oceanHeight(u_eye.xz)) { outColor=vec4(airView(direction),1.); return; }` : ""}
       vec3 color = seaColor(direction);
       vec3 eye = lightPosition(u_eye);
       vec3 scaledRay = direction/lightScale;
@@ -1766,11 +1772,12 @@
     for (const site of expansion.sites) town.push(...window.buildDistrictBuilding(mesh,seabedFloor,site));
     town.push(...(layout?.sites ?? []));
     lanes.push(...expansion.lanes,...(layout?.lanes ?? []),window.buildBayApproach());
+    driving?.prepareRoads(lanes,window.sampleTownLane);
     const roadField=bakeRoadField(gl,lanes,town);
     const openSand=bakeTownContact(gl,roadField,mesh.values,imports);
     imports?.releaseFootingMeshes();
     const frontages=layout && window.buildDoorstepSand(layout.houses,lanes,gridAxis,cellAt,roadField);
-    const reserved=layout?.reserved;
+    const reserved=driving ? (x,z,margin)=>driving.reserve(x,z,margin) || layout?.reserved?.(x,z,margin) : layout?.reserved;
     const colliders=window.buildDiveEcology(mesh,seabedFloor,
       (x,z) => !reserved?.(x,z) && openSand(x,z),reserved);
     colliders.push(...window.buildDiveVista(mesh,seabedFloor,reserved),...town);
@@ -1801,6 +1808,7 @@
     const floorAt=(x,z)=>seabedFloor(x,z)+(frontages?.rise(x,z) ?? 0)+(raisedRoad?
       Math.max(0,.045-.047*Math.max(0,Math.min(1,(roadField.sample(x,z)+.049)/.049))) : 0);
     const {vertices: particleVertices, ...particleField} = buildParticles(floorAt);
+    const drawDriving = driving?.createRenderer(gl,{createProgram,createGeometry,depthScale,depthOffset},floorAt);
     const particles = createGeometry(gl, particleVertices, [3,3]);
     const waterArt = loadArtwork(gl, window.lagoonTextures.water,1,gl.REPEAT);
     const materialArt = loadArtwork(gl, window.lagoonTextures.materials,2);
@@ -1983,6 +1991,7 @@
       gl.uniform3f(u.u_forward,y*c,s,-z*c);
       gl.uniform2f(u.u_lens,focalX,focalY);
       gl.uniform1f(u.u_time,time);
+      if (u.u_surfaceY) gl.uniform1f(u.u_surfaceY,surfaceY);
       if (u.u_caustics) gl.uniform1i(u.u_caustics,0);
       if (u.u_volume) {
         gl.uniform1i(u.u_volume,6);
@@ -2013,7 +2022,7 @@
       }
     }
 
-    function render(camera, time, realTime, fieldOfView) {
+    function render(camera, time, realTime, fieldOfView, game) {
       const frameTimer = updateBudget(realTime);
       const viewWidth = Math.max(1, canvas.clientWidth);
       const viewHeight = Math.max(1, canvas.clientHeight);
@@ -2092,13 +2101,14 @@
       gl.viewport(0,0,width,height);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      imports?.drawOpaque(camera,focalX,focalY,time,floorAt,useCamera,height,collision.canSee);
-      useCamera(scene,camera,time,focalX,focalY);
-      scenery.drawView(camera,focalX,focalY);
-      if(raisedRoad) {
-        raisedGeometry.drawView(camera,focalX,focalY);
+      imports?.drawOpaque(camera,focalX,focalY,time,floorAt,useCamera,height,collision.canSee,game?.player,game?.air,game?.residents);
+      if(!game?.air){
+        useCamera(scene,camera,time,focalX,focalY);
+        scenery.drawView(camera,focalX,focalY);
+        if(raisedRoad) raisedGeometry.drawView(camera,focalX,focalY);
+        if (game) drawDriving?.(useCamera,camera,time,focalX,focalY,game);
+        else returnPlaque.draw(useCamera,camera,time,focalX,focalY,floorAt);
       }
-      returnPlaque.draw(useCamera,camera,time,focalX,focalY,floorAt);
 
       // Leave the more expensive surface and volume shading to uncovered pixels.
       gl.depthMask(false);
@@ -2130,7 +2140,7 @@
     const openingArt = Promise.all([
       waterArt.settled, materialArt.settled, returnPlaque.artworkReady, imports?.artworkReady ?? true,
     ]).then(status => status.every(Boolean));
-    return { floor:floorAt, colliders, collision, render, surfaceY, openingArt,
+    return { floor:floorAt, colliders, collision, render, surfaceY, openingArt, lanes, roadDistance:roadField.sample,
       startReturnPlaque: returnPlaque.start,
       hideReturnPlaque: returnPlaque.hide,
       hitReturnPlaque(camera,fieldOfView,x,y) {

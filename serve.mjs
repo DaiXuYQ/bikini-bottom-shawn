@@ -9,8 +9,9 @@ const root = await realpath(fileURLToPath(new URL('./web', import.meta.url)));
 const host = '127.0.0.1';
 const defaultPort = 8846;
 const args = process.argv.slice(2);
-const port = Number(args.find(argument => argument !== '--open') ?? defaultPort);
-const openBrowser = process.platform === 'win32' && args.includes('--open');
+const port = Number(args.find(argument => !argument.startsWith('--')) ?? defaultPort);
+const openDrift = args.includes('--open-drift');
+const openBrowser = process.platform === 'win32' && (args.includes('--open') || openDrift);
 const mime = {
   '.css': 'text/css; charset=utf-8',
   '.gz': 'application/gzip',
@@ -72,7 +73,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-if (openBrowser && port === defaultPort) {
+if (openBrowser && (port === defaultPort || openDrift)) {
   server.once('error', error => {
     if (error.code !== 'EADDRINUSE') throw error;
     server.listen(0, host);
@@ -80,7 +81,7 @@ if (openBrowser && port === defaultPort) {
 }
 
 server.on('listening', () => {
-  const address = `http://${host}:${server.address().port}/`;
+  const address = `http://${host}:${server.address().port}/${openDrift ? 'drift/' : ''}`;
   console.log(`Bikini Bottom: ${address}`);
   if (openBrowser) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', address], { windowsHide: true }, error => {

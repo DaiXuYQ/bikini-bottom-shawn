@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#102b33">
+  <title>比奇堡 · 漂移沙盒</title>
+  <link rel="stylesheet" href="game.css">
+  <script defer src="../underwater/ecology.js"></script>
+  <script defer src="../underwater/lagoon-textures.js"></script>
+  <script defer src="../underwater/vista.js"></script>
+  <script defer src="../underwater/bay-town.js"></script>
+  <script defer src="../underwater/public-landmarks.js"></script>
+  <script defer src="../underwater/district-buildings.js"></script>
+  <script defer src="../underwater/town-expansion.js"></script>
+  <script defer src="../underwater/approach.js"></script>
+  <script defer src="../underwater/road-surface.js"></script>
+  <script defer src="../underwater/wildlife.js"></script>
+  <script defer src="../underwater/collision.js"></script>
+  <script defer src="../underwater/assets/blender/surface-finish.js"></script>
+  <script defer src="../underwater/doorstep-sand.js"></script>
+  <script defer src="../underwater/imported-renderer.js"></script>
+  <script defer src="../underwater/arrow-lights.js"></script>
+  <script defer src="../underwater/return-plaque.js"></script>
+  <script defer src="../underwater/assets/town-contact.js"></script>
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <canvas id="view" aria-label="第三人称比奇堡街区" tabindex="0"></canvas>
+  <div class="vignette"></div><div id="world-labels" aria-hidden="true"></div><div id="water-film" aria-hidden="true"></div>
+  <main id="hud" hidden>
+    <header class="top">
+      <div class="brand"><b aria-hidden="true">◈</b><div><small>BIKINI BOTTOM / 01</small><h1>比奇堡<span>漂移沙盒</span></h1></div></div>
+      <button id="mode-open" type="button" aria-haspopup="dialog" aria-controls="mode-menu" aria-expanded="false"><span aria-hidden="true">☰</span> 玩法菜单</button>
+    </header>
+    <section id="objective" class="glass objective" aria-label="当前目标">
+      <div class="eyebrow"><i></i><span id="mode">自由探索</span></div>
+      <h2 id="objective-title">从菠萝屋出发</h2><p id="objective-text">走近船车按 E 上车，或者沿街探索。</p>
+      <div id="run-stats" hidden><div><strong id="score">0</strong><small> 漂移积分</small></div><div id="timer">65.0</div></div>
+    </section>
+    <div id="pop" class="pop" hidden></div>
+    <div id="prompt" class="glass prompt" hidden></div>
+    <footer class="bottom">
+      <section class="glass map"><div class="map-head"><strong>街区地图</strong><span>▲ N</span></div><canvas id="map" width="520" height="455" aria-label="街区道路与地标"></canvas><div id="map-location"></div></section>
+      <div class="glass keys" id="rail-keys" hidden><span><kbd>E</kbd> 下车</span><span>拖动 · 看沿途风景</span><span><kbd>Q</kbd> 视角回正</span></div>
+      <div class="glass keys" id="game-keys"><span><kbd>W A S D</kbd> 移动 / 驾驶</span><span><kbd>E</kbd> 上下车 / 互动</span><span><kbd>SPACE</kbd> 手刹</span><span><kbd>SHIFT</kbd> 氮气</span><span><kbd>Q</kbd> 回正</span><span><kbd>R</kbd> 复位</span><span>拖动 · 转视角</span></div>
+      <div class="glass keys" id="swim-keys" hidden><span><kbd>W A S D</kbd> 划水</span><span><kbd>SPACE</kbd> 上浮</span><span><kbd>C</kbd> 下潜</span><span><kbd>SHIFT</kbd> 加速</span><span><kbd>V</kbd> 结束游泳</span></div>
+      <div class="glass gauge"><div id="identity">海绵宝宝</div><div id="movement">步行中</div><div><strong id="gauge-value">00</strong><small id="gauge-unit"> km/h</small></div><div class="track"><i id="speedbar"></i></div><div id="nitro-meter" hidden><label>N₂O</label><span><i id="nitro-bar"></i></span></div></div>
+    </footer>
+    <div class="touch" aria-label="触控按键"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div><div><button data-key="Space" id="touch-space">手刹</button><button data-key="KeyN" id="touch-nitro">N₂O</button><button data-key="KeyC" id="touch-dive" hidden>下潜</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button><button data-key="KeyE">E</button></div></div>
+  </main>
+  <dialog id="mode-menu" aria-labelledby="mode-menu-title">
+    <header class="menu-head"><div><small>BIKINI BOTTOM</small><h2 id="mode-menu-title">玩法菜单</h2></div><button id="mode-close" type="button" aria-label="关闭玩法菜单" autofocus>×</button></header>
+    <div class="menu-body">
+      <div class="menu-profile"><label class="role-control">角色 <select id="role-picker" aria-label="选择角色"></select></label><button id="shop-open">商店 / 钱包 <strong id="balance">¥0</strong></button></div>
+      <section><h3>探索与交通</h3><div class="menu-grid">
+        <button id="rail-toggle" class="rail-option"><span id="rail-action">乘坐海底小火车</span><small id="rail-description">环线巡游 · 自动停靠 10 站</small></button>
+        <button id="free-mode">自由模式</button><button id="sub-toggle">驾驶潜艇</button><button id="swim-toggle">自由游泳</button><button id="surface-toggle" hidden>浮向海面</button>
+      </div></section>
+      <section><h3>工作与挑战</h3><div class="menu-grid"><button id="work-open">去蟹堡王上班</button><button id="mission">送餐任务</button><button id="event">漂移挑战</button><button id="demo">看漂移示范</button></div></section>
+      <section><h3>休闲活动</h3><div class="menu-grid"><button id="camp-open">烧烤露营</button><button id="festival-open">音乐节</button></div></section>
+      <section><h3>原版场景</h3><div class="menu-grid"><a href="../">原版海面</a><a href="../underwater/">原版浅海漫游</a></div></section>
+    </div>
+  </dialog>
+  <section id="venue" aria-label="经营场景" hidden>
+    <canvas id="activity-canvas" aria-label="3D 活动场景" hidden></canvas><canvas id="venue-canvas" aria-label="3D 厨房操作台" tabindex="0"></canvas>
+    <header class="venue-top"><div><small>BIKINI BOTTOM / BUSINESS</small><h2 id="venue-title">蟹堡王</h2></div><button id="venue-exit">退出 · 返回自由模式</button></header>
+    <p id="venue-status" role="status"></p>
+    <div id="work-ui" hidden>
+      <aside class="ticket"><span class="ticket-code" id="ticket-code"></span><h3 id="ticket-name"></h3><p id="ticket-guest"></p><ol id="recipe"></ol><p id="work-balance"></p></aside>
+      <div class="work-tools"><p id="cook-status">煎台空闲</p><p id="cook-alert" role="status"></p><div id="ingredients"></div></div>
+    </div>
+    <div id="activity-ui" hidden><aside id="activity-card" class="glass"><strong id="activity-title"></strong><p id="activity-detail"></p><p id="activity-hint" role="status"></p></aside><div id="rhythm" hidden></div><div id="activity-actions" class="glass"></div></div>
+    <div id="store-ui" hidden><section><h3>街区装备</h3><p id="store-balance"></p><div id="store-items"></div></section><section><h3>收支记录</h3><ol id="ledger"></ol></section></div>
+  </section>
+  <section class="screen" id="loading" role="status"><div class="card"><div class="eyebrow"><i></i> BIKINI BOTTOM MOTOR CLUB</div><h2>比奇堡<br><em>漂移沙盒</em></h2><p id="loading-text">正在准备街区模型与水下光照……</p><button id="retry" hidden onclick="location.reload()">重新加载</button></div></section>
+  <section class="screen results" id="results" role="dialog" aria-labelledby="result-title" hidden><div class="card">
+    <div class="eyebrow"><i></i> DRIFT CLUB / EVENT RESULTS</div><h2 id="result-title">漂移结算</h2><p id="result-detail"></p><ol id="standings"></ol>
+    <label class="rider">下一局车手 <input id="rider" type="text" maxlength="14" placeholder="海绵宝宝" autocomplete="off"></label>
+    <div class="actions"><button id="again">再来一局</button><button id="free">返回自由探索</button></div>
+  </div></section>
+</body>
+</html>
