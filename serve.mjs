@@ -73,7 +73,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-if (openBrowser && (port === defaultPort || openDrift)) {
+if (openBrowser) {
   server.once('error', error => {
     if (error.code !== 'EADDRINUSE') throw error;
     server.listen(0, host);

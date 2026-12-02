@@ -7,5 +7,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node serve.mjs 8868 --open-drift
+node serve.mjs 8868 --open
 if errorlevel 1 pause

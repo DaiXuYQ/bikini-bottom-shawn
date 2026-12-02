@@ -20,8 +20,9 @@ export function createDiveTransition(viewport, motion, {
   const wash = viewport.querySelector('#dive-wash');
   const bubbles = viewport.querySelector('#dive-bubbles');
   const status = viewport.querySelector('#dive-status');
-  const destination = new URL('../underwater/index.html?from=surface', import.meta.url);
+  const destination = new URL(filmMode ? '../underwater/index.html?from=surface' : '../drift/?from=surface', import.meta.url);
   if (filmMode) destination.searchParams.set('capture', '1');
+  if (filmMode) frame.title = '浅海漫游';
   let prepared = false;
   let destinationOpened = false;
   let ready = false;
@@ -138,7 +139,7 @@ export function createDiveTransition(viewport, motion, {
     scene = next;
     const shallow = scene === 'shallow';
     viewport.dataset.scene = scene;
-    viewport.setAttribute('aria-label', shallow ? '比奇堡浅海漫游' : '比奇堡上方的海面');
+    viewport.setAttribute('aria-label', shallow ? frame.title : '比奇堡上方的海面');
     frame.inert = !shallow;
     if (shallow) {
       frame.removeAttribute('aria-hidden');
@@ -211,7 +212,7 @@ export function createDiveTransition(viewport, motion, {
 
     if (trip.direction === 'down' && !trip.presented && !trip.recovering
       && trip.coveredAt !== null && now - trip.coveredAt > 650 && status.hidden) {
-      status.textContent = '正在加载浅海…';
+      status.textContent = '正在加载海底…';
       status.hidden = false;
     }
     if (trip.presented && trip.shownAt === null) {
@@ -231,10 +232,16 @@ export function createDiveTransition(viewport, motion, {
         bubbles.pause();
         if (bubbles.readyState) bubbles.currentTime = 0;
         if (trip.recovering) {
-          status.textContent = '浅海暂时无法打开，可以稍后再点木牌重试。';
+          status.textContent = '海底暂时无法打开，可以稍后再点木牌重试。';
           status.hidden = false;
         }
         if (scene === 'shallow') notifyFrame('bikini-dive-controls');
+        else if (!filmMode) {
+          // Release the sandbox renderer while the surface is active. A new dive starts in free roam.
+          destinationOpened = ready = failed = false;
+          boot++;
+          frame.removeAttribute('src');
+        }
         onFinished(scene);
         return;
       }
