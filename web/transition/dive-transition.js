@@ -20,9 +20,8 @@ export function createDiveTransition(viewport, motion, {
   const wash = viewport.querySelector('#dive-wash');
   const bubbles = viewport.querySelector('#dive-bubbles');
   const status = viewport.querySelector('#dive-status');
-  const destination = new URL(filmMode ? '../underwater/index.html?from=surface' : '../drift/?from=surface', import.meta.url);
+  const destination = new URL('../underwater/index.html?from=surface', import.meta.url);
   if (filmMode) destination.searchParams.set('capture', '1');
-  if (filmMode) frame.title = '浅海漫游';
   let prepared = false;
   let destinationOpened = false;
   let ready = false;
@@ -100,7 +99,6 @@ export function createDiveTransition(viewport, motion, {
         if (!failed) {
           ready = true;
           finishWarmup(true);
-          if (scene === 'shallow' && !crossing) notifyFrame('bikini-dive-controls');
         }
         break;
       case 'bikini-dive-error':
@@ -237,12 +235,6 @@ export function createDiveTransition(viewport, motion, {
           status.hidden = false;
         }
         if (scene === 'shallow') notifyFrame('bikini-dive-controls');
-        else if (!filmMode) {
-          // Release the sandbox renderer while the surface is active. A new dive starts in free roam.
-          destinationOpened = ready = failed = false;
-          boot++;
-          frame.removeAttribute('src');
-        }
         onFinished(scene);
         return;
       }

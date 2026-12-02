@@ -1,0 +1,15 @@
+/* Shared colors from the original shallow-water instruments. */
+:root {
+  --ocean-text: #f0f8f3;
+  --ocean-muted: #d0e3e2;
+  --ocean-mint: #bce7d7;
+  --ocean-line: rgb(215 240 231 / 28%);
+  --ocean-glass: rgb(11 38 49 / 72%);
+  --ocean-hover: rgb(25 63 68 / 88%);
+  --ocean-panel: rgb(12 39 46 / 94%);
+  --ocean-selected: #d9eddb;
+  --ocean-selected-text: #234246;
+  --ocean-focus: #e3f9d7;
+  --ocean-radius: 16px;
+  --ocean-pill: 999px;
+}

@@ -224,7 +224,8 @@ body {
 
 #dive-hint {
   position:absolute;z-index:3;left:50%;translate:-50% 0;bottom:max(18px,env(safe-area-inset-bottom));
-  margin:0;padding:7px 13px;border-radius:20px;background:#092e43df;color:#fff;font:13px system-ui,sans-serif;
+  margin:0;padding:7px 13px;border:1px solid var(--ocean-line);border-radius:var(--ocean-pill);
+  background:var(--ocean-glass);color:var(--ocean-text);font:13px system-ui,sans-serif;
   white-space:nowrap;pointer-events:none;
 }
 .seascape:is([data-crossing],[data-scene="shallow"],[data-renderer="unavailable"]) #dive-hint { visibility:hidden; }

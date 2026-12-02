@@ -20,13 +20,6 @@ function selectMenuCategory(category){
   for(const button of menuCategories)button.setAttribute('aria-pressed',String(button.dataset.category===category));
   for(const panel of menuPanels)panel.hidden=panel.dataset.menuPanel!==category;
 }
-const diveQuery=new URLSearchParams(location.search);
-const embeddedDive=window.parent!==window&&diveQuery.get('from')==='surface';
-const diveBoot=diveQuery.get('boot');
-let diveControls=!embeddedDive;
-function notifySurface(type){
-  if(embeddedDive)window.parent.postMessage({type,boot:diveBoot},location.origin);
-}
 const keys=new Set(), camera={x:0,y:0,z:0,yaw:0,pitch:0};
 const spawn={x:33.15,z:-20.62,yaw:-Math.PI/2};
 const player={id:'c01',height:1.33,walkTime:0,pace:0,...spawn};
@@ -428,7 +421,7 @@ function updateMap(target){
   if(!driving)mark(boat,6,'#ffac82');
   const gate=gates[game.run?.index];if(gate&&!game.run.done)mark(gate,11,'#eafa67');
   if(!gate&&mission>0&&mission<3)mark(mission===1?shop:delivery,10,'#ffb48d');
-  if(target){mark(target,14,'#102730');mark(target,11,'#edff82');}
+  if(target){mark(target,14,'#102730');mark(target,11,'#d9eddb');}
   const p=subMode?game.sub:driving?boat:player;
   const outside=px(p.x)<0||px(p.x)>map.width||pz(p.z)<0||pz(p.z)>map.height;
   $('map-location').textContent=(ride?'观光环线 · ':outside?'近海 · ':'')+Math.round(p.x)+' / '+Math.round(p.z);
@@ -509,7 +502,7 @@ function showHUD(now){
   updateMap(target);drawLabels(target);
 }
 function frame(now){
-  if(lost||!diveControls)return;
+  if(lost)return;
   const dt=clamp((now-last)/1000,0,.065);last=now;
   if(menu.open||!$('venue').hidden){if(audio)audio.volume.gain.setTargetAtTime(0,audio.ctx.currentTime,.12);requestAnimationFrame(frame);return;}
   if($('results').hidden){
@@ -531,7 +524,7 @@ function frame(now){
 }
 const codes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ShiftLeft','ShiftRight','Space','KeyE','KeyR','KeyQ','KeyN','KeyV','KeyC','KeyG','KeyB','Escape']);
 window.addEventListener('keydown',e=>{
-  if(!ready||!diveControls||menu.open||!codes.has(e.code)||e.target===rolePicker)return;
+  if(!ready||menu.open||!codes.has(e.code)||e.target===rolePicker)return;
   if(!$('venue').hidden){if(e.code==='Escape'){e.preventDefault();closeVenue();}return;}
   if(!$('results').hidden){if(e.code==='Escape')freeMode();return;}
   if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return;
@@ -599,36 +592,17 @@ $('shop-open').addEventListener('click',()=>void openVenue('store'));
 $('venue-exit').addEventListener('click',closeVenue);
 $('mission').addEventListener('click',()=>{if(game.run&&!game.run.done)return;mission=1;canvas.focus();});
 function fail(error){ready=false;lost=true;if(menu.open)menu.close();hud.hidden=true;$('loading').hidden=false;$('loading-text').textContent=error;$('retry').hidden=false;}
-$('return-to-sea').addEventListener('click',e=>{
-  if(!embeddedDive)return;
-  e.preventDefault();closeMenu(canvas);notifySurface('bikini-dive-return');
-});
-window.addEventListener('message',e=>{
-  if(!embeddedDive||e.source!==window.parent||e.origin!==location.origin||e.data?.boot!==diveBoot||!ready)return;
-  if(e.data.type==='bikini-dive-enter')notifySurface('bikini-dive-presented');
-  if(e.data.type==='bikini-dive-controls'&&!diveControls){
-    diveControls=true;epoch=last=performance.now();canvas.focus({preventScroll:true});requestAnimationFrame(frame);
-  }
-  if(e.data.type==='bikini-dive-leave'){
-    diveControls=false;keys.clear();audio?.ctx.suspend();
-  }
-});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('图形连接中断，请重新加载。');audio?.ctx.suspend();});
 window.addEventListener('DOMContentLoaded',async()=>{
   try {
     window.bikiniDriving={prepareRoads,reserve,grade,createRenderer,surfaceShader};
-    const sharedModels=embeddedDive?window.parent.getShallowModelPayload?.():undefined;
-    window.bikiniMeshes=await decodeModels(await (sharedModels??prefetchModels()));
+    window.bikiniMeshes=await decodeModels(await prefetchModels());
     await import('../underwater/bikini-layout.js');await import('../underwater/world.js');
     world=window.createDiveWorld(canvas);
     makeMap();reset(false);await world.openingArt;
     ready=true;epoch=last=performance.now();
     world.render(camera,0,last/1000,{vertical:68},game);
     hud.hidden=false;$('loading').hidden=true;showHUD(last);
-    if(diveControls){canvas.focus({preventScroll:true});requestAnimationFrame(frame);}
-    else{
-      notifySurface('bikini-dive-ready');
-      if(diveQuery.get('enter')==='1')notifySurface('bikini-dive-presented');
-    }
-  }catch(error){console.error(error);fail('街区未能加载，请使用支持 WebGL 2 的浏览器重试。');notifySurface('bikini-dive-error');}
+    canvas.focus({preventScroll:true});requestAnimationFrame(frame);
+  }catch(error){console.error(error);fail('街区未能加载，请使用支持 WebGL 2 的浏览器重试。');}
 });

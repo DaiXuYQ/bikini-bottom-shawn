@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#123542">
   <meta name="description" content="在有流动光纹、沙丘和珊瑚礁的海底自由潜游。">
   <title>浅海漫游</title>
+  <link rel="stylesheet" href="../ocean-ui.css">
   <link rel="stylesheet" href="styles.css">
   <script defer src="ecology.js"></script>
   <script defer src="lagoon-textures.js"></script>
@@ -156,20 +157,26 @@
         </div>
       </aside>
 
-      <details class="district-menu">
-        <summary class="action-button">
-          <span>街区导览</span>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </summary>
-        <nav aria-label="街区导览">
-          <button type="button" data-view="conch" aria-pressed="false">海螺街三邻居</button>
-          <button type="button" data-view="neighbors" aria-pressed="false">菠萝屋门前</button>
-          <button type="button" data-view="diner" aria-pressed="false">蟹堡王</button>
-          <button type="button" data-view="chum" aria-pressed="false">海之霸</button>
-          <button type="button" data-view="cove" aria-pressed="false">海湾住宅区</button>
-          <button type="button" data-view="horn" aria-pressed="false">号角屋与锚屋</button>
-        </nav>
-      </details>
+      <div class="shallow-actions">
+        <details class="district-menu">
+          <summary class="action-button">
+            <span>街区导览</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <nav aria-label="街区导览">
+            <button type="button" data-view="conch" aria-pressed="false">海螺街三邻居</button>
+            <button type="button" data-view="neighbors" aria-pressed="false">菠萝屋门前</button>
+            <button type="button" data-view="diner" aria-pressed="false">蟹堡王</button>
+            <button type="button" data-view="chum" aria-pressed="false">海之霸</button>
+            <button type="button" data-view="cove" aria-pressed="false">海湾住宅区</button>
+            <button type="button" data-view="horn" aria-pressed="false">号角屋与锚屋</button>
+          </nav>
+        </details>
+        <a id="enter-sandbox" class="action-button" href="../drift/" target="_top" hidden>
+          <span>进入比奇堡</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+        </a>
+      </div>
       <div class="touch-controls" aria-label="触控方向键">
         <div class="swim-pad" role="group" aria-label="水平游动">
           <button class="pad-button pad-up" type="button" data-input="forward" aria-label="向前">

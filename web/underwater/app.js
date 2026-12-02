@@ -6,6 +6,7 @@ import { bindFullscreen } from './fullscreen.js';
   const canvas = document.getElementById('world');
   const status = document.getElementById('status');
   const hud = document.querySelector('.hud');
+  const enterSandbox = document.getElementById('enter-sandbox');
   const origin = window.location.origin;
   const entry = new URLSearchParams(window.location.search);
   const boot = entry.get('boot');
@@ -106,6 +107,7 @@ import { bindFullscreen } from './fullscreen.js';
     console.error(error);
     showStatus(message);
     hud.hidden = true;
+    enterSandbox.hidden = true;
     notifySurface('bikini-dive-error');
   }
 
@@ -393,6 +395,7 @@ import { bindFullscreen } from './fullscreen.js';
   async function requestReturn(reason) {
     if (visit !== 'active') return;
     visit = 'returning';
+    enterSandbox.hidden = true;
     stopFrame();
     plaquePress = null;
     canvas.style.cursor = '';
@@ -406,6 +409,7 @@ import { bindFullscreen } from './fullscreen.js';
         if (document.fullscreenElement) {
           console.warn(error);
           visit = 'active';
+          enterSandbox.hidden = recording;
           canvas.inert = false;
           hud.inert = false;
           queueFrame();
@@ -620,6 +624,7 @@ import { bindFullscreen } from './fullscreen.js';
         }
       } else if (type === 'bikini-dive-controls' && visit === 'revealing') {
         visit = 'active';
+        enterSandbox.hidden = recording;
         canvas.inert = false;
         hud.inert = false;
         hud.style.visibility = '';
@@ -634,6 +639,7 @@ import { bindFullscreen } from './fullscreen.js';
         queueFrame();
       } else if (type === 'bikini-dive-leave' && visit !== 'waiting') {
         visit = 'waiting';
+        enterSandbox.hidden = true;
         plaquePress = null;
         canvas.style.cursor = '';
         canvas.inert = true;

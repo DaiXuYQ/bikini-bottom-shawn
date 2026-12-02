@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
   font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --white: #f0f8f3;
-  --mist: #d0e3e2;
-  --mint: #bce7d7;
-  --line: rgb(215 240 231 / 28%);
-  --glass: rgb(11 38 49 / 72%);
-  --glass-hover: rgb(25 63 68 / 88%);
+  --white: var(--ocean-text);
+  --mist: var(--ocean-muted);
+  --mint: var(--ocean-mint);
+  --line: var(--ocean-line);
+  --glass: var(--ocean-glass);
+  --glass-hover: var(--ocean-hover);
   --gutter: clamp(18px, 3.2vw, 52px);
 }
 
@@ -437,24 +437,34 @@ kbd {
 .action-button .icon { width: 17px; height: 17px; }
 
 .touch-controls { display: none; }
-.district-menu {
-  position:absolute; top:max(82px,calc(70px + env(safe-area-inset-top))); left:var(--gutter);
-  pointer-events:auto; color:var(--white);
+.shallow-actions {
+  position:absolute;top:max(82px,calc(70px + env(safe-area-inset-top)));left:max(var(--gutter),env(safe-area-inset-left));
+  display:flex;align-items:flex-start;gap:8px;
 }
+.district-menu { position:relative;pointer-events:auto;color:var(--white); }
+/* Keep the optional game entry discoverable when the original instruments fold away. */
+.hud.is-folded > .shallow-actions { opacity:1;visibility:inherit; }
+.hud.is-foldable .district-menu { transition:opacity .2s ease,visibility 0s linear var(--hud-hide-delay,0s); }
+.hud.is-folded .district-menu:not(:focus-within) { opacity:0;visibility:hidden; }
+#enter-sandbox { pointer-events:auto;color:var(--white);text-decoration:none; }
+#enter-sandbox .icon { width:15px;height:15px;color:var(--mint); }
+#enter-sandbox:hover { background:var(--glass-hover); }
+#enter-sandbox:focus-visible { outline:2px solid var(--ocean-focus);outline-offset:3px; }
+@media(prefers-reduced-motion:reduce) { .hud.is-foldable .district-menu { transition:none; } }
 .district-menu summary { display:inline-flex; gap:8px; list-style:none; cursor:pointer; }
 .district-menu summary::-webkit-details-marker { display:none; }
 .district-menu summary span { line-height:1; }
 .district-menu summary .icon { flex:none; width:13px; height:13px; color:var(--mint); }
 .district-menu[open] summary .icon { transform:rotate(180deg); }
 .district-menu nav {
-  display:grid; padding:4px; margin-top:5px; min-width:135px;
+  position:absolute;top:100%;left:0;display:grid; padding:4px; margin-top:5px; min-width:135px;
   border:1px solid var(--line); border-radius:14px; background:rgb(12 39 46 / 94%);
 }
 .district-menu button {
   text-align:left; color:inherit; border:0; background:transparent; padding:9px 12px; border-radius:9px;
 }
 .district-menu button:hover,.district-menu button:focus-visible,.district-menu [aria-pressed="true"] { background:#315b60; }
-@media(max-width:640px) { .district-menu { top:max(62px,calc(53px + env(safe-area-inset-top))); } }
+@media(max-width:640px) { .shallow-actions { top:max(62px,calc(53px + env(safe-area-inset-top))); } }
 
 .status {
   position: absolute;
